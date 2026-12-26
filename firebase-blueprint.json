@@ -1,0 +1,1320 @@
+{
+  "entities": {
+    "PlayerProfileState": {
+      "title": "PlayerProfileState",
+      "description": "Player preferences, persistent Xu wallet, shop support items, and aggregate minigame records for Zì Nè (no PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "avatarPreset": {
+          "type": "string",
+          "enum": ["indigo", "crimson", "emerald", "amber", "slate"]
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "soundEffects": {
+          "type": "boolean"
+        },
+        "bgmEnabled": {
+          "type": "boolean"
+        },
+        "coins": {
+          "type": "integer"
+        },
+        "truckItems": {
+          "type": "integer"
+        },
+        "banhTrangItems": {
+          "type": "integer"
+        },
+        "bestScore": {
+          "type": "integer"
+        },
+        "gamesPlayed": {
+          "type": "integer"
+        },
+        "totalStars": {
+          "type": "integer"
+        },
+        "nameChangedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "onboarding": {
+          "type": "object",
+          "properties": {
+            "completed": { "type": "boolean" },
+            "skipped": { "type": "boolean" },
+            "completedAtMs": { "type": "integer" },
+            "referralSources": { "type": "array" },
+            "purposes": { "type": "array" },
+            "interestedFeatures": { "type": "array" },
+            "preferredTheme": { "type": "string", "enum": ["light", "dark"] },
+            "userGroup": {
+              "type": "string",
+              "enum": ["casual_gamer", "tet_lover", "speedrunner", "explorer", "creator"]
+            }
+          }
+        },
+        "unlockedGames": { "type": "array" },
+        "loginStreak": { "type": "integer" },
+        "lastCheckInDay": { "type": "string", "maxLength": 16 },
+        "claimedMissions": { "type": "array" },
+        "language": { "type": "string", "enum": ["vi", "en"] },
+        "profileTheme": { "type": "string", "enum": ["blue", "slate", "midnight", "emerald"] },
+        "luckyFreeSpinDay": { "type": "string", "maxLength": 16 },
+        "favoriteGames": { "type": "array" },
+        "playHistory": { "type": "array" },
+        "trialPlusExpiresAtMs": { "type": "integer" },
+        "termsAcceptedVersion": { "type": "string", "maxLength": 24 },
+        "termsAcceptedAtMs": { "type": "integer" },
+        "wheelStats": {
+          "type": "object",
+          "properties": {
+            "totalSpins": { "type": "integer" },
+            "weeklyCoins": { "type": "integer" },
+            "weekKey": { "type": "string", "maxLength": 16 },
+            "questsCompleted": { "type": "integer" },
+            "bigWins": { "type": "integer" },
+            "unlockedEnvelopes": { "type": "array" },
+            "unlockedBadges": { "type": "array" },
+            "claimedWheelMissions": { "type": "array" },
+            "equippedTitle": { "type": "string", "maxLength": 60 },
+            "dailySpinDay": { "type": "string", "maxLength": 16 },
+            "dailySpinCount": { "type": "integer" },
+            "history": { "type": "array" }
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "avatarPreset",
+        "theme",
+        "soundEffects",
+        "bgmEnabled",
+        "coins",
+        "truckItems",
+        "banhTrangItems",
+        "bestScore",
+        "gamesPlayed",
+        "totalStars",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document containing account email and Google linking status.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "googleLinked": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "googleLinked", "createdAt", "updatedAt"]
+    },
+    "GameScoreEntry": {
+      "title": "GameScoreEntry",
+      "description": "Immutable completed minigame run record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "normal", "turbo"]
+        },
+        "score": {
+          "type": "integer"
+        },
+        "starsCaught": {
+          "type": "integer"
+        },
+        "maxCombo": {
+          "type": "integer"
+        },
+        "durationSec": {
+          "type": "integer"
+        },
+        "playedAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "difficulty",
+        "score",
+        "starsCaught",
+        "maxCombo",
+        "durationSec",
+        "playedAtMs",
+        "createdAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII player ranking entry with @handle display name and best score.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "avatarPreset": {
+          "type": "string",
+          "enum": ["indigo", "crimson", "emerald", "amber", "slate"]
+        },
+        "bestScore": {
+          "type": "integer"
+        },
+        "maxCombo": {
+          "type": "integer"
+        },
+        "gamesPlayed": {
+          "type": "integer"
+        },
+        "totalStars": {
+          "type": "integer"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "editor", "member"]
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "locked"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "avatarPreset",
+        "bestScore",
+        "maxCombo",
+        "gamesPlayed",
+        "totalStars",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SitePortalConfig": {
+      "title": "SitePortalConfig",
+      "description": "Global portal branding, storefront copy, default theme, shop pricing/descriptions, and featured/hidden game controls managed by @dsphu.",
+      "type": "object",
+      "properties": {
+        "siteName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "heroTitlePrefix": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "heroBannerUrl": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "heroBannerOverlayOpacity": {
+          "type": "integer"
+        },
+        "heroBannerPosition": {
+          "type": "string",
+          "enum": ["center", "top", "bottom"]
+        },
+        "adBannerEnabled": {
+          "type": "boolean"
+        },
+        "adBannerTitle": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "adBannerSubtitle": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "adBannerImageUrl": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "adBannerCtaLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "adBannerTargetGameId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "adBannerTargetUrl": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "adBannerAccentColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "adBannerBadgeText": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "donateEnabled": {
+          "type": "boolean"
+        },
+        "donateAccountNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "donateAccountName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "donateBankBin": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "donateBankName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "donateMessage": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "promoTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "promoDesc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "footerNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "defaultTheme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "seasonTheme": {
+          "type": "string",
+          "enum": ["none", "spring", "summer", "autumn", "winter"]
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "featuredGameIds": {
+          "type": "array"
+        },
+        "hiddenGameIds": {
+          "type": "array"
+        },
+        "banhTrangName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "banhTrangPrice": {
+          "type": "integer"
+        },
+        "banhTrangDesc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260
+        },
+        "truckName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "truckPrice": {
+          "type": "integer"
+        },
+        "truckDesc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "siteName",
+        "heroTitlePrefix",
+        "promoTitle",
+        "promoDesc",
+        "footerNote",
+        "defaultTheme",
+        "logoUrl",
+        "featuredGameIds",
+        "hiddenGameIds",
+        "banhTrangName",
+        "banhTrangPrice",
+        "banhTrangDesc",
+        "truckName",
+        "truckPrice",
+        "truckDesc",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogGameDoc": {
+      "title": "CatalogGameDoc",
+      "description": "CMS-managed game catalog document editable by @dsphu.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playableId": {
+          "type": "string",
+          "enum": ["", "starcatcher", "boat", "shipper", "luckywheel"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "shortDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "fullDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2500
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "releaseDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "platforms": {
+          "type": "array"
+        },
+        "baseRating": {
+          "type": "number"
+        },
+        "baseReviewCount": {
+          "type": "integer"
+        },
+        "popularity": {
+          "type": "integer"
+        },
+        "coverSrc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "iconSrc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "trailerUrl": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "trailerPosterSrc": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "trailerAutoplayMuted": {
+          "type": "boolean"
+        },
+        "trailerLoop": {
+          "type": "boolean"
+        },
+        "bannerFit": {
+          "type": "string",
+          "enum": ["cover", "contain"]
+        },
+        "bannerPosition": {
+          "type": "string",
+          "enum": ["center", "top", "bottom", "left", "right"]
+        },
+        "bannerOverlayOpacity": {
+          "type": "integer"
+        },
+        "bannerBadgeText": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "bannerAccentColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "officialUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "officialStoreLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "reqOs": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reqCpu": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reqRam": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "reqGpu": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reqStorage": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "gallerySrcs": {
+          "type": "array"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "playableId",
+        "title",
+        "shortDescription",
+        "fullDescription",
+        "genre",
+        "publisher",
+        "releaseDate",
+        "platforms",
+        "baseRating",
+        "baseReviewCount",
+        "popularity",
+        "coverSrc",
+        "iconSrc",
+        "trailerUrl",
+        "officialUrl",
+        "officialStoreLabel",
+        "reqOs",
+        "reqCpu",
+        "reqRam",
+        "reqGpu",
+        "reqStorage",
+        "gallerySrcs",
+        "hidden",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogReviewDoc": {
+      "title": "CatalogReviewDoc",
+      "description": "Public player review for a catalog game, authored by verified users and moderated by @dsphu.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "gameId",
+        "author",
+        "rating",
+        "comment",
+        "createdAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminLogDoc": {
+      "title": "AdminLogDoc",
+      "description": "Audit log entry recording actions executed by verified Web Admins.",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "success", "warning", "error"]
+        },
+        "createdAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "actor",
+        "action",
+        "target",
+        "detail",
+        "severity",
+        "createdAtMs",
+        "createdAt"
+      ]
+    },
+    "GameStatsDoc": {
+      "title": "GameStatsDoc",
+      "description": "Real-time per-game visit, like, and play counters driving live game rankings.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "views": {
+          "type": "integer"
+        },
+        "likes": {
+          "type": "integer"
+        },
+        "plays": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gameId", "views", "likes", "plays", "updatedAt"]
+    },
+    "MediaAssetDoc": {
+      "title": "MediaAssetDoc",
+      "description": "Admin-uploaded compressed image asset stored in Firestore Media Library and referenced via media://{id}.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 280000
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "sizeBytes": {
+          "type": "integer"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "dataUrl",
+        "width",
+        "height",
+        "sizeBytes",
+        "createdBy",
+        "createdAtMs",
+        "createdAt"
+      ]
+    },
+    "PortfolioConfigDoc": {
+      "title": "PortfolioConfigDoc",
+      "description": "Admin-managed configuration documents for OBSIDIAN portfolio identity, YouTube community stats, and Game community manual overrides.",
+      "type": "object",
+      "properties": {
+        "configType": {
+          "type": "string",
+          "enum": ["identity", "youtube", "games"]
+        },
+        "payload": {
+          "type": "object"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["configType", "payload", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "PortfolioProjectDoc": {
+      "title": "PortfolioProjectDoc",
+      "description": "Curated project exhibition item editable by verified Web Admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["web-design", "digital-art", "game-projects", "experimental"]
+        },
+        "year": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2400
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "galleryUrls": {
+          "type": "array"
+        },
+        "tags": {
+          "type": "array"
+        },
+        "liveUrl": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "portalGameId": {
+          "type": "string",
+          "enum": ["", "starcatcher", "boat", "shipper", "portal"]
+        },
+        "aspectStyle": {
+          "type": "string",
+          "enum": ["wide", "tall", "square"]
+        },
+        "orderIndex": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "year",
+        "role",
+        "summary",
+        "description",
+        "imageUrl",
+        "galleryUrls",
+        "tags",
+        "liveUrl",
+        "portalGameId",
+        "aspectStyle",
+        "orderIndex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PortfolioStatsDoc": {
+      "title": "PortfolioStatsDoc",
+      "description": "Real-time aggregate unique visitor and page view counters for OBSIDIAN portfolio.",
+      "type": "object",
+      "properties": {
+        "statId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "totalPageViews": {
+          "type": "integer"
+        },
+        "totalUniqueVisitors": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["statId", "totalPageViews", "totalUniqueVisitors", "updatedAt"]
+    },
+    "PortfolioDailyStatsDoc": {
+      "title": "PortfolioDailyStatsDoc",
+      "description": "Per-day (YYYY-MM-DD) or per-month (YYYY-MM) visitor and page view counters.",
+      "type": "object",
+      "properties": {
+        "periodId": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["day", "month"]
+        },
+        "pageViews": {
+          "type": "integer"
+        },
+        "uniqueVisitors": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["periodId", "kind", "pageViews", "uniqueVisitors", "updatedAt"]
+    },
+    "PortfolioPresenceDoc": {
+      "title": "PortfolioPresenceDoc",
+      "description": "Anonymous ephemeral session heartbeat record (no PII) used to calculate active online visitors inside a rolling time window.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "lastSeenMs": {
+          "type": "integer"
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sessionId", "path", "lastSeenMs", "lastSeen"]
+    },
+    "PortfolioMessageDoc": {
+      "title": "PortfolioMessageDoc",
+      "description": "Private visitor footprint message submitted via LEAVE YOUR FOOTPRINT form. Read/list/update/delete strictly restricted to verified Web Admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "link": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "explore",
+            "collaboration",
+            "games",
+            "business",
+            "visiting"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "privacyAccepted": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "read", "archived"]
+        },
+        "createdAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "link",
+        "reason",
+        "message",
+        "privacyAccepted",
+        "status",
+        "createdAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BulletinDoc": {
+      "title": "BulletinDoc",
+      "description": "Public admin bulletin / announcement shown on the Home page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "category": { "type": "string", "enum": ["news", "event", "update", "plus_preview"] },
+        "pinned": { "type": "boolean" },
+        "mediaUrl": { "type": "string", "maxLength": 800 },
+        "linkUrl": { "type": "string", "maxLength": 800 },
+        "linkLabel": { "type": "string", "maxLength": 60 },
+        "createdBy": { "type": "string", "maxLength": 80 },
+        "createdAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "body", "category", "pinned", "mediaUrl", "createdBy", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "PlusPreviewDoc": {
+      "title": "PlusPreviewDoc",
+      "description": "Early-access features, videos, and live previews exclusive to verified PLUS members and Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "kind": { "type": "string", "enum": ["feature", "video", "live"] },
+        "mediaUrl": { "type": "string", "maxLength": 800 },
+        "createdBy": { "type": "string", "maxLength": 80 },
+        "createdAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "summary", "kind", "mediaUrl", "createdBy", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "MemberBadgeDoc": {
+      "title": "MemberBadgeDoc",
+      "description": "Admin-managed Black Tick and ZÌ NÈ GAMES PLUS membership badges. Users can never self-grant.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "blackTick": { "type": "boolean" },
+        "plusActive": { "type": "boolean" },
+        "plusExpiresAtMs": { "type": "integer" },
+        "featuredOnHome": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "blackTick", "plusActive", "plusExpiresAtMs", "featuredOnHome", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "PlusRequestDoc": {
+      "title": "PlusRequestDoc",
+      "description": "PLUS activation requests for manual verification by @dsphu (5.000đ / 3 tháng).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "plan": { "type": "string", "enum": ["plus_3m"] },
+        "amountVnd": { "type": "integer" },
+        "contactNote": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 240 },
+        "createdAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "displayName", "plan", "amountVnd", "contactNote", "status", "adminNote", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "WheelLeaderboardDoc": {
+      "title": "WheelLeaderboardDoc",
+      "description": "Weekly Lucky Wheel leaderboard entry tracking weekly coins and completed quests.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "avatarPreset": { "type": "string", "enum": ["indigo", "crimson", "emerald", "amber", "slate"] },
+        "weekKey": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "weeklyCoins": { "type": "integer" },
+        "questsCompleted": { "type": "integer" },
+        "totalSpins": { "type": "integer" },
+        "equippedTitle": { "type": "string", "maxLength": 60 },
+        "isPlus": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "avatarPreset", "weekKey", "weeklyCoins", "questsCompleted", "totalSpins", "equippedTitle", "isPlus", "createdAt", "updatedAt"]
+    },
+    "SecurityEventDoc": {
+      "title": "SecurityEventDoc",
+      "description": "Anti-spam and security monitoring alerts for promo code brute-force, spin bursts, and rapid account creation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "eventType": { "type": "string", "enum": ["spam_code", "spam_account", "spam_spin"] },
+        "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+        "detail": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "createdAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "displayName", "eventType", "severity", "detail", "status", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "CommunityPostDoc": {
+      "title": "CommunityPostDoc",
+      "description": "Facebook-style community feed post supporting text and compressed photo attachments.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorHandle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorPhotoUrl": { "type": "string", "maxLength": 800 },
+        "content": { "type": "string", "maxLength": 2000 },
+        "imageDataUrl": { "type": "string", "maxLength": 280000 },
+        "likesCount": { "type": "integer" },
+        "createdAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "authorName", "authorHandle", "authorPhotoUrl", "content", "imageDataUrl", "likesCount", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "CommunityPostLikeDoc": {
+      "title": "CommunityPostLikeDoc",
+      "description": "One-per-user like record atomically paired with community post likesCount.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "postId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfileState" },
+      "description": "Player settings, Xu balance, shop inventory, and lifetime minigame counters."
+    },
+    "/users/{userId}/private/{privateId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated player email and Google Sign-In metadata."
+    },
+    "/users/{userId}/scores/{scoreId}": {
+      "schema": { "$ref": "#/entities/GameScoreEntry" },
+      "description": "Immutable minigame run history entries."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Shared non-PII player leaderboard ordered by bestScore."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SitePortalConfig" },
+      "description": "Global portal branding, ad banner, donate config, shop overrides, and featured settings managed by Web Admin @dsphu."
+    },
+    "/catalogGames/{gameId}": {
+      "schema": { "$ref": "#/entities/CatalogGameDoc" },
+      "description": "CMS-editable game catalog entries managed by Web Admin @dsphu."
+    },
+    "/catalogReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/CatalogReviewDoc" },
+      "description": "Public player reviews across catalog games, writable by verified users and moderated by @dsphu."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLogDoc" },
+      "description": "Admin-only immutable audit trail logging administrative actions across the site."
+    },
+    "/gameStats/{gameId}": {
+      "schema": { "$ref": "#/entities/GameStatsDoc" },
+      "description": "Real-time per-game visit, like, and play counters used for continuous live game ranking."
+    },
+    "/mediaLibrary/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAssetDoc" },
+      "description": "Admin-uploaded compressed images usable across portal banners, ad banners, and game covers."
+    },
+    "/portfolioConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PortfolioConfigDoc" },
+      "description": "OBSIDIAN portfolio identity, YouTube community configuration, and Game community manual stats managed by verified Web Admin."
+    },
+    "/portfolioProjects/{projectId}": {
+      "schema": { "$ref": "#/entities/PortfolioProjectDoc" },
+      "description": "OBSIDIAN Selected Works exhibition items editable by verified Web Admin."
+    },
+    "/portfolioStats/{statId}": {
+      "schema": { "$ref": "#/entities/PortfolioStatsDoc" },
+      "description": "Real-time aggregate unique visitor and page view totals."
+    },
+    "/portfolioDailyStats/{periodId}": {
+      "schema": { "$ref": "#/entities/PortfolioDailyStatsDoc" },
+      "description": "Per-day and per-month unique visitor and page view counters."
+    },
+    "/portfolioPresence/{sessionId}": {
+      "schema": { "$ref": "#/entities/PortfolioPresenceDoc" },
+      "description": "Anonymous ephemeral session heartbeat docs for real active visitor count (zero PII)."
+    },
+    "/portfolioMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/PortfolioMessageDoc" },
+      "description": "Private visitor footprint messages. Public create only with strict schema validation; get/list/update/delete strictly restricted to verified Web Admin."
+    },
+    "/bulletins/{bulletinId}": {
+      "schema": { "$ref": "#/entities/BulletinDoc" },
+      "description": "Public admin bulletins and announcements shown on the home page."
+    },
+    "/plusPreviews/{previewId}": {
+      "schema": { "$ref": "#/entities/PlusPreviewDoc" },
+      "description": "Exclusive previews of new features, videos, and lives for verified PLUS members and Admin."
+    },
+    "/memberBadges/{userId}": {
+      "schema": { "$ref": "#/entities/MemberBadgeDoc" },
+      "description": "Admin-only Black Tick and ZÌ NÈ GAMES PLUS badge status."
+    },
+    "/plusRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PlusRequestDoc" },
+      "description": "PLUS membership activation requests verified manually by @dsphu."
+    },
+    "/wheelLeaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/WheelLeaderboardDoc" },
+      "description": "Weekly Lucky Wheel leaderboard for coins won and quests completed."
+    },
+    "/securityEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/SecurityEventDoc" },
+      "description": "Anti-spam & security alerts reviewed by Web Admin @dsphu."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPostDoc" },
+      "description": "Public Facebook-style community posts (text + optional image) created by verified users."
+    },
+    "/communityPosts/{postId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/CommunityPostLikeDoc" },
+      "description": "Per-user atomic likes on community posts."
+    }
+  }
+}

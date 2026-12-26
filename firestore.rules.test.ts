@@ -1,0 +1,181 @@
+/**
+ * Security Test Specification for Zì Nè Minigame Firestore Rules
+ */
+
+export interface SecurityTestCase {
+  id: number;
+  name: string;
+  operation: 'get' | 'list' | 'create' | 'update' | 'delete';
+  path: string;
+  auth: { uid: string; email?: string; email_verified: boolean } | null;
+  payload?: Record<string, unknown>;
+  expected: 'PERMISSION_DENIED';
+}
+
+export const MINIGAME_SECURITY_TESTS: SecurityTestCase[] = [
+  {
+    id: 1,
+    name: 'Unauthenticated read blocked',
+    operation: 'get',
+    path: '/users/u1',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 2,
+    name: 'Cross-user score read blocked',
+    operation: 'get',
+    path: '/users/u1/scores/score-1',
+    auth: { uid: 'u2', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 3,
+    name: 'Cross-user PII read blocked',
+    operation: 'get',
+    path: '/users/u1/private/account',
+    auth: { uid: 'u2', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 4,
+    name: 'Unverified admin email spoof blocked',
+    operation: 'create',
+    path: '/siteConfig/portal',
+    auth: { uid: 'u1', email: 'dsphustudio27@gmail.com', email_verified: false },
+    payload: { siteName: 'Hacked' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 5,
+    name: 'Non-admin write to siteConfig blocked',
+    operation: 'update',
+    path: '/siteConfig/portal',
+    auth: { uid: 'u1', email: 'random@gmail.com', email_verified: true },
+    payload: { siteName: 'Other' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 6,
+    name: 'Non-admin write to catalogGames blocked',
+    operation: 'create',
+    path: '/catalogGames/custom-1',
+    auth: { uid: 'u1', email: 'random@gmail.com', email_verified: true },
+    payload: { id: 'custom-1', title: 'Spoof' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 7,
+    name: 'Unsafe javascript URL scheme rejected',
+    operation: 'update',
+    path: '/catalogGames/vac-ro-hung-sao',
+    auth: { uid: 'admin1', email: 'dsphustudio27@gmail.com', email_verified: true },
+    payload: { officialUrl: 'javascript:alert(1)' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 8,
+    name: 'Non-admin impersonating @dsphu rejected',
+    operation: 'create',
+    path: '/leaderboard/u1',
+    auth: { uid: 'u1', email: 'imposter@gmail.com', email_verified: true },
+    payload: { ownerId: 'u1', displayName: '@dsphu' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 9,
+    name: 'Non-admin delete another user review blocked',
+    operation: 'delete',
+    path: '/catalogReviews/rev-1',
+    auth: { uid: 'u2', email: 'other@gmail.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 10,
+    name: 'Shadow field rejected on profile',
+    operation: 'create',
+    path: '/users/u1/private/account',
+    auth: { uid: 'u1', email_verified: true },
+    payload: { ownerId: 'u1', email: 'a@b.com', googleLinked: true, isAdmin: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 11,
+    name: 'Invalid document ID rejected',
+    operation: 'create',
+    path: '/users/u1/scores/bad$id',
+    auth: { uid: 'u1', email_verified: true },
+    payload: { ownerId: 'u1', score: 10 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 12,
+    name: 'User account deletion blocked',
+    operation: 'delete',
+    path: '/users/u1',
+    auth: { uid: 'u1', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 13,
+    name: 'Rename within 7-day cooldown rejected',
+    operation: 'update',
+    path: '/users/u1',
+    auth: { uid: 'u1', email: 'other@gmail.com', email_verified: true },
+    payload: { displayName: '@newname' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 14,
+    name: 'Non-admin self-promotion via leaderboard role rejected',
+    operation: 'update',
+    path: '/leaderboard/u1',
+    auth: { uid: 'u1', email: 'other@gmail.com', email_verified: true },
+    payload: { role: 'admin' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 15,
+    name: 'Non-admin read/write on adminLogs blocked',
+    operation: 'list',
+    path: '/adminLogs',
+    auth: { uid: 'u1', email: 'other@gmail.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 16,
+    name: 'Malformed onboarding shadow field rejected',
+    operation: 'update',
+    path: '/users/u1',
+    auth: { uid: 'u1', email: 'other@gmail.com', email_verified: true },
+    payload: { onboarding: { completed: true, userGroup: 'admin_hacker' } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 17,
+    name: 'Non-admin multi-increment inflation on gameStats blocked',
+    operation: 'update',
+    path: '/gameStats/vac-ro-hung-sao',
+    auth: null,
+    payload: { views: 999, likes: 500, plays: 500 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 18,
+    name: 'Non-admin upload to mediaLibrary blocked',
+    operation: 'create',
+    path: '/mediaLibrary/img-hack',
+    auth: { uid: 'u1', email: 'other@gmail.com', email_verified: true },
+    payload: { id: 'img-hack', name: 'x', dataUrl: 'data:image/png;base64,AAAA' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 19,
+    name: 'Admin non-image MIME upload to mediaLibrary rejected',
+    operation: 'create',
+    path: '/mediaLibrary/img-xss',
+    auth: { uid: 'admin1', email: 'dsphustudio27@gmail.com', email_verified: true },
+    payload: { id: 'img-xss', name: 'xss', dataUrl: 'data:text/html;base64,PHNjcmlwdD4=' },
+    expected: 'PERMISSION_DENIED',
+  },
+];

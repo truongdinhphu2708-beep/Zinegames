@@ -1,0 +1,8 @@
+{
+  "name": "Remix Zì Nè",
+  "description": "GAMES VÀ THÔNG TIN",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

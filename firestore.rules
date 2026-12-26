@@ -1,0 +1,1513 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    // Exclusive verified owner of @dsphu handle
+    function isDsphuOwner() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'truongdinhphu2708@gmail.com';
+    }
+
+    // Verified Web Admin check
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'truongdinhphu2708@gmail.com' ||
+          request.auth.token.email == 'dsphustudio27@gmail.com'
+        );
+    }
+
+    function isSafeUrl(url) {
+      return url is string && url.size() >= 1 && url.size() <= 800 && (
+        url.matches('^https://.*') ||
+        url.matches('^http://.*') ||
+        url.matches('^/.*')
+      );
+    }
+
+    function isOptionalSafeUrl(url) {
+      return url is string && url.size() <= 800 && (
+        url == '' ||
+        url.matches('^https://.*') ||
+        url.matches('^http://.*') ||
+        url.matches('^/.*')
+      );
+    }
+
+    function isSafeMediaUrl(url) {
+      return url is string && url.size() >= 1 && url.size() <= 800 && (
+        url.matches('^https://.*') ||
+        url.matches('^http://.*') ||
+        url.matches('^/.*') ||
+        url.matches('^media://[a-zA-Z0-9_\\-]+$')
+      );
+    }
+
+    function isOptionalSafeMediaUrl(url) {
+      return url is string && url.size() <= 800 && (
+        url == '' ||
+        url.matches('^https://.*') ||
+        url.matches('^http://.*') ||
+        url.matches('^/.*') ||
+        url.matches('^media://[a-zA-Z0-9_\\-]+$')
+      );
+    }
+
+    function isValidOnboardingPreferences(ob) {
+      return ob is map
+        && ob.keys().hasAll([
+          'completed', 'referralSources', 'purposes',
+          'interestedFeatures', 'preferredTheme', 'userGroup'
+        ])
+        && ob.keys().hasOnly([
+          'completed', 'skipped', 'completedAtMs',
+          'referralSources', 'purposes', 'interestedFeatures',
+          'preferredTheme', 'userGroup'
+        ])
+        && ob.completed is bool
+        && (!('skipped' in ob) || ob.skipped is bool)
+        && (!('completedAtMs' in ob) || (ob.completedAtMs is int && ob.completedAtMs >= 0))
+        && ob.referralSources is list && ob.referralSources.size() <= 8
+        && ob.purposes is list && ob.purposes.size() <= 8
+        && ob.interestedFeatures is list && ob.interestedFeatures.size() <= 8
+        && ob.preferredTheme in ['light', 'dark']
+        && ob.userGroup in ['casual_gamer', 'tet_lover', 'speedrunner', 'explorer', 'creator'];
+    }
+
+    function isValidWheelStats(w) {
+      return w is map
+        && w.keys().hasAll([
+          'totalSpins', 'weeklyCoins', 'weekKey', 'questsCompleted',
+          'bigWins', 'unlockedEnvelopes', 'unlockedBadges',
+          'claimedWheelMissions', 'equippedTitle', 'dailySpinDay',
+          'dailySpinCount', 'history'
+        ])
+        && w.keys().hasOnly([
+          'totalSpins', 'weeklyCoins', 'weekKey', 'questsCompleted',
+          'bigWins', 'unlockedEnvelopes', 'unlockedBadges',
+          'claimedWheelMissions', 'equippedTitle', 'dailySpinDay',
+          'dailySpinCount', 'history'
+        ])
+        && w.totalSpins is int && w.totalSpins >= 0 && w.totalSpins <= 1000000
+        && w.weeklyCoins is int && w.weeklyCoins >= 0 && w.weeklyCoins <= 100000000
+        && w.weekKey is string && w.weekKey.size() <= 16
+        && w.questsCompleted is int && w.questsCompleted >= 0 && w.questsCompleted <= 10000
+        && w.bigWins is int && w.bigWins >= 0 && w.bigWins <= 100000
+        && w.unlockedEnvelopes is list && w.unlockedEnvelopes.size() <= 20
+        && w.unlockedBadges is list && w.unlockedBadges.size() <= 20
+        && w.claimedWheelMissions is list && w.claimedWheelMissions.size() <= 30
+        && w.equippedTitle is string && w.equippedTitle.size() <= 60
+        && w.dailySpinDay is string && w.dailySpinDay.size() <= 16
+        && w.dailySpinCount is int && w.dailySpinCount >= 0 && w.dailySpinCount <= 1000
+        && w.history is list && w.history.size() <= 20;
+    }
+
+    // Entity Validators
+    function isValidPlayerProfileState(data) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'avatarPreset', 'theme',
+          'soundEffects', 'bgmEnabled',
+          'coins', 'truckItems', 'banhTrangItems',
+          'bestScore', 'gamesPlayed', 'totalStars',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (data.displayName.lower() != '@dsphu' || isDsphuOwner())
+        && (!('fullName' in data) || (data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 60))
+        && data.avatarPreset in ['indigo', 'crimson', 'emerald', 'amber', 'slate']
+        && data.theme in ['light', 'dark']
+        && data.soundEffects is bool
+        && data.bgmEnabled is bool
+        && (!('catCompanionEnabled' in data) || data.catCompanionEnabled is bool)
+        && data.coins is int && data.coins >= 0 && data.coins <= 100000000
+        && data.truckItems is int && data.truckItems >= 0 && data.truckItems <= 999
+        && data.banhTrangItems is int && data.banhTrangItems >= 0 && data.banhTrangItems <= 999
+        && data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 1000000
+        && data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 100000
+        && data.totalStars is int && data.totalStars >= 0 && data.totalStars <= 10000000
+        && (!('unlockedGames' in data) || (data.unlockedGames is list && data.unlockedGames.size() <= 10))
+        && (!('loginStreak' in data) || (data.loginStreak is int && data.loginStreak >= 0 && data.loginStreak <= 3650))
+        && (!('lastCheckInDay' in data) || (data.lastCheckInDay is string && data.lastCheckInDay.size() <= 16))
+        && (!('claimedMissions' in data) || (data.claimedMissions is list && data.claimedMissions.size() <= 60))
+        && (!('language' in data) || data.language in ['vi', 'en'])
+        && (!('profileTheme' in data) || data.profileTheme in ['blue', 'slate', 'midnight', 'emerald'])
+        && (!('luckyFreeSpinDay' in data) || (data.luckyFreeSpinDay is string && data.luckyFreeSpinDay.size() <= 16))
+        && (!('favoriteGames' in data) || (data.favoriteGames is list && data.favoriteGames.size() <= 30))
+        && (!('playHistory' in data) || (data.playHistory is list && data.playHistory.size() <= 40))
+        && (!('trialPlusExpiresAtMs' in data) || (data.trialPlusExpiresAtMs is int && data.trialPlusExpiresAtMs >= 0))
+        && (!('termsAcceptedVersion' in data) || (data.termsAcceptedVersion is string && data.termsAcceptedVersion.size() <= 24))
+        && (!('termsAcceptedAtMs' in data) || (data.termsAcceptedAtMs is int && data.termsAcceptedAtMs >= 0))
+        && (!('wheelStats' in data) || isValidWheelStats(data.wheelStats))
+        && (!('nameChangedAt' in data) || data.nameChangedAt is timestamp)
+        && (!('onboarding' in data) || isValidOnboardingPreferences(data.onboarding))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isAllowedDisplayNameUpdate() {
+      let existingFull = ('fullName' in existing()) ? existing().fullName : '';
+      let incomingFull = ('fullName' in incoming()) ? incoming().fullName : existingFull;
+      let handleUnchanged = incoming().displayName == existing().displayName;
+      let fullUnchanged = incomingFull == existingFull;
+      return (
+        handleUnchanged
+        && fullUnchanged
+        && (!('nameChangedAt' in incoming()) && !('nameChangedAt' in existing())
+          || ('nameChangedAt' in incoming() && 'nameChangedAt' in existing() && incoming().nameChangedAt == existing().nameChangedAt))
+      ) || (
+        (!handleUnchanged || !fullUnchanged)
+        && (
+          (
+            isDsphuOwner()
+            && incoming().displayName == '@dsphu'
+            && fullUnchanged
+            && (!('nameChangedAt' in incoming()) && !('nameChangedAt' in existing())
+              || ('nameChangedAt' in incoming() && 'nameChangedAt' in existing() && incoming().nameChangedAt == existing().nameChangedAt))
+          ) || (
+            (!('nameChangedAt' in existing()) || (request.time.toMillis() - existing().nameChangedAt.toMillis()) >= 604800000)
+            && ('nameChangedAt' in incoming())
+            && incoming().nameChangedAt == request.time
+          )
+        )
+      );
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['ownerId', 'email', 'googleLinked', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'googleLinked', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.email is string && data.email.size() <= 254
+        && data.googleLinked is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameScoreEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'difficulty', 'score', 'starsCaught',
+          'maxCombo', 'durationSec', 'playedAtMs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'difficulty', 'score', 'starsCaught',
+          'maxCombo', 'durationSec', 'playedAtMs', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.difficulty in ['easy', 'normal', 'turbo']
+        && data.score is int && data.score >= 0 && data.score <= 1000000
+        && data.starsCaught is int && data.starsCaught >= 0 && data.starsCaught <= 100000
+        && data.maxCombo is int && data.maxCombo >= 0 && data.maxCombo <= 10000
+        && data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 86400
+        && data.playedAtMs is int && data.playedAtMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'avatarPreset',
+          'bestScore', 'maxCombo', 'gamesPlayed', 'totalStars',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'avatarPreset',
+          'bestScore', 'maxCombo', 'gamesPlayed', 'totalStars',
+          'role', 'accountStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && (data.ownerId == request.auth.uid || isAdmin())
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (data.displayName.lower() != '@dsphu' || isDsphuOwner())
+        && data.avatarPreset in ['indigo', 'crimson', 'emerald', 'amber', 'slate']
+        && data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 1000000
+        && data.maxCombo is int && data.maxCombo >= 0 && data.maxCombo <= 10000
+        && data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 100000
+        && data.totalStars is int && data.totalStars >= 0 && data.totalStars <= 10000000
+        && (!('role' in data) || data.role in ['admin', 'editor', 'member'])
+        && (!('accountStatus' in data) || data.accountStatus in ['active', 'locked'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminLogDoc(data) {
+      return data.keys().hasAll([
+          'actor', 'action', 'target', 'detail', 'severity', 'createdAtMs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'actor', 'action', 'target', 'detail', 'severity', 'createdAtMs', 'createdAt'
+        ])
+        && data.actor is string && data.actor.size() >= 1 && data.actor.size() <= 80
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.target is string && data.target.size() >= 1 && data.target.size() <= 120
+        && data.detail is string && data.detail.size() <= 400
+        && data.severity in ['info', 'success', 'warning', 'error']
+        && data.createdAtMs is int && data.createdAtMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGameStatsDoc(data) {
+      return data.keys().hasAll(['gameId', 'views', 'likes', 'plays', 'updatedAt'])
+        && data.keys().hasOnly(['gameId', 'views', 'likes', 'plays', 'updatedAt'])
+        && isValidId(data.gameId)
+        && data.views is int && data.views >= 0 && data.views <= 100000000
+        && data.likes is int && data.likes >= 0 && data.likes <= 100000000
+        && data.plays is int && data.plays >= 0 && data.plays <= 100000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAssetDoc(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'dataUrl', 'width', 'height',
+          'sizeBytes', 'createdBy', 'createdAtMs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'category', 'dataUrl', 'width', 'height',
+          'sizeBytes', 'createdBy', 'createdAtMs', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 280000
+        && data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        && data.width is int && data.width >= 1 && data.width <= 4096
+        && data.height is int && data.height >= 1 && data.height <= 4096
+        && data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 260000
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 80
+        && data.createdAtMs is int && data.createdAtMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSitePortalConfig(data) {
+      return data.keys().hasAll([
+          'siteName', 'heroTitlePrefix', 'promoTitle', 'promoDesc', 'footerNote',
+          'defaultTheme', 'logoUrl', 'featuredGameIds', 'hiddenGameIds',
+          'banhTrangName', 'banhTrangPrice', 'banhTrangDesc',
+          'truckName', 'truckPrice', 'truckDesc',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'siteName', 'heroTitlePrefix',
+          'heroBannerUrl', 'heroBannerOverlayOpacity', 'heroBannerPosition',
+          'adBannerEnabled', 'adBannerTitle', 'adBannerSubtitle', 'adBannerImageUrl',
+          'adBannerCtaLabel', 'adBannerTargetGameId', 'adBannerTargetUrl',
+          'adBannerAccentColor', 'adBannerBadgeText',
+          'donateEnabled', 'donateAccountNumber', 'donateAccountName',
+          'donateBankBin', 'donateBankName', 'donateMessage',
+          'promoTitle', 'promoDesc', 'footerNote',
+          'defaultTheme', 'seasonTheme', 'logoUrl', 'featuredGameIds', 'hiddenGameIds',
+          'banhTrangName', 'banhTrangPrice', 'banhTrangDesc',
+          'truckName', 'truckPrice', 'truckDesc',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 80
+        && data.heroTitlePrefix is string && data.heroTitlePrefix.size() <= 120
+        && (!('heroBannerUrl' in data) || isOptionalSafeMediaUrl(data.heroBannerUrl))
+        && (!('heroBannerOverlayOpacity' in data) || (data.heroBannerOverlayOpacity is int && data.heroBannerOverlayOpacity >= 0 && data.heroBannerOverlayOpacity <= 90))
+        && (!('heroBannerPosition' in data) || data.heroBannerPosition in ['center', 'top', 'bottom'])
+        && (!('adBannerEnabled' in data) || data.adBannerEnabled is bool)
+        && (!('adBannerTitle' in data) || (data.adBannerTitle is string && data.adBannerTitle.size() <= 100))
+        && (!('adBannerSubtitle' in data) || (data.adBannerSubtitle is string && data.adBannerSubtitle.size() <= 240))
+        && (!('adBannerImageUrl' in data) || isOptionalSafeMediaUrl(data.adBannerImageUrl))
+        && (!('adBannerCtaLabel' in data) || (data.adBannerCtaLabel is string && data.adBannerCtaLabel.size() <= 40))
+        && (!('adBannerTargetGameId' in data) || (data.adBannerTargetGameId is string && data.adBannerTargetGameId.size() <= 128))
+        && (!('adBannerTargetUrl' in data) || isOptionalSafeUrl(data.adBannerTargetUrl))
+        && (!('adBannerAccentColor' in data) || (data.adBannerAccentColor is string && (data.adBannerAccentColor == '' || data.adBannerAccentColor.matches('^#[0-9a-fA-F]{6}$'))))
+        && (!('adBannerBadgeText' in data) || (data.adBannerBadgeText is string && data.adBannerBadgeText.size() <= 30))
+        && (!('donateEnabled' in data) || data.donateEnabled is bool)
+        && (!('donateAccountNumber' in data) || (data.donateAccountNumber is string && data.donateAccountNumber.size() <= 40))
+        && (!('donateAccountName' in data) || (data.donateAccountName is string && data.donateAccountName.size() <= 80))
+        && (!('donateBankBin' in data) || (data.donateBankBin is string && data.donateBankBin.size() <= 20))
+        && (!('donateBankName' in data) || (data.donateBankName is string && data.donateBankName.size() <= 80))
+        && (!('donateMessage' in data) || (data.donateMessage is string && data.donateMessage.size() <= 240))
+        && data.promoTitle is string && data.promoTitle.size() >= 1 && data.promoTitle.size() <= 80
+        && data.promoDesc is string && data.promoDesc.size() >= 1 && data.promoDesc.size() <= 240
+        && data.footerNote is string && data.footerNote.size() <= 200
+        && data.defaultTheme in ['light', 'dark']
+        && (!('seasonTheme' in data) || data.seasonTheme in ['none', 'spring', 'summer', 'autumn', 'winter'])
+        && isOptionalSafeMediaUrl(data.logoUrl)
+        && data.featuredGameIds is list && data.featuredGameIds.size() <= 12
+        && (data.featuredGameIds.size() == 0 || data.featuredGameIds[0] is string)
+        && data.hiddenGameIds is list && data.hiddenGameIds.size() <= 100
+        && (data.hiddenGameIds.size() == 0 || data.hiddenGameIds[0] is string)
+        && data.banhTrangName is string && data.banhTrangName.size() >= 1 && data.banhTrangName.size() <= 80
+        && data.banhTrangPrice is int && data.banhTrangPrice >= 0 && data.banhTrangPrice <= 100000
+        && data.banhTrangDesc is string && data.banhTrangDesc.size() >= 1 && data.banhTrangDesc.size() <= 260
+        && data.truckName is string && data.truckName.size() >= 1 && data.truckName.size() <= 80
+        && data.truckPrice is int && data.truckPrice >= 0 && data.truckPrice <= 100000
+        && data.truckDesc is string && data.truckDesc.size() >= 1 && data.truckDesc.size() <= 260
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogGameDoc(data) {
+      return data.keys().hasAll([
+          'id', 'playableId', 'title', 'shortDescription', 'fullDescription',
+          'genre', 'publisher', 'releaseDate', 'platforms',
+          'baseRating', 'baseReviewCount', 'popularity',
+          'coverSrc', 'iconSrc', 'trailerUrl', 'officialUrl', 'officialStoreLabel',
+          'reqOs', 'reqCpu', 'reqRam', 'reqGpu', 'reqStorage',
+          'gallerySrcs', 'hidden', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'playableId', 'title', 'shortDescription', 'fullDescription',
+          'genre', 'publisher', 'releaseDate', 'platforms',
+          'baseRating', 'baseReviewCount', 'popularity',
+          'coverSrc', 'iconSrc', 'trailerUrl',
+          'trailerPosterSrc', 'trailerAutoplayMuted', 'trailerLoop',
+          'bannerFit', 'bannerPosition', 'bannerOverlayOpacity', 'bannerBadgeText', 'bannerAccentColor',
+          'officialUrl', 'officialStoreLabel',
+          'reqOs', 'reqCpu', 'reqRam', 'reqGpu', 'reqStorage',
+          'gallerySrcs', 'hidden', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.playableId in ['', 'starcatcher', 'boat', 'shipper', 'luckywheel']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.shortDescription is string && data.shortDescription.size() >= 1 && data.shortDescription.size() <= 300
+        && data.fullDescription is string && data.fullDescription.size() >= 1 && data.fullDescription.size() <= 2500
+        && data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40
+        && data.publisher is string && data.publisher.size() >= 1 && data.publisher.size() <= 100
+        && data.releaseDate is string && data.releaseDate.size() >= 4 && data.releaseDate.size() <= 20
+        && data.platforms is list && data.platforms.size() >= 1 && data.platforms.size() <= 5
+        && data.platforms[0] is string
+        && data.baseRating is number && data.baseRating >= 0 && data.baseRating <= 5
+        && data.baseReviewCount is int && data.baseReviewCount >= 0 && data.baseReviewCount <= 10000000
+        && data.popularity is int && data.popularity >= 0 && data.popularity <= 1000
+        && isSafeMediaUrl(data.coverSrc)
+        && isSafeMediaUrl(data.iconSrc)
+        && isOptionalSafeUrl(data.trailerUrl)
+        && (!('trailerPosterSrc' in data) || isOptionalSafeMediaUrl(data.trailerPosterSrc))
+        && (!('trailerAutoplayMuted' in data) || data.trailerAutoplayMuted is bool)
+        && (!('trailerLoop' in data) || data.trailerLoop is bool)
+        && (!('bannerFit' in data) || data.bannerFit in ['cover', 'contain'])
+        && (!('bannerPosition' in data) || data.bannerPosition in ['center', 'top', 'bottom', 'left', 'right'])
+        && (!('bannerOverlayOpacity' in data) || (data.bannerOverlayOpacity is int && data.bannerOverlayOpacity >= 0 && data.bannerOverlayOpacity <= 90))
+        && (!('bannerBadgeText' in data) || (data.bannerBadgeText is string && data.bannerBadgeText.size() <= 40))
+        && (!('bannerAccentColor' in data) || (data.bannerAccentColor is string && data.bannerAccentColor.matches('^#[0-9a-fA-F]{6}$')))
+        && isSafeUrl(data.officialUrl)
+        && data.officialStoreLabel is string && data.officialStoreLabel.size() >= 1 && data.officialStoreLabel.size() <= 120
+        && data.reqOs is string && data.reqOs.size() <= 120
+        && data.reqCpu is string && data.reqCpu.size() <= 120
+        && data.reqRam is string && data.reqRam.size() <= 80
+        && data.reqGpu is string && data.reqGpu.size() <= 120
+        && data.reqStorage is string && data.reqStorage.size() <= 80
+        && data.gallerySrcs is list && data.gallerySrcs.size() <= 10
+        && (data.gallerySrcs.size() == 0 || data.gallerySrcs[0] is string)
+        && data.hidden is bool
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogReviewDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'gameId', 'author', 'rating', 'comment',
+          'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'gameId', 'author', 'rating', 'comment',
+          'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && (data.ownerId == request.auth.uid || isAdmin())
+        && isValidId(data.gameId)
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 80
+        && (data.author.lower() != '@dsphu' || isDsphuOwner())
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 500
+        && data.createdAtMs is int && data.createdAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidPlayerProfileState(incoming())
+        && incoming().keys().hasOnly([
+          'ownerId', 'displayName', 'fullName', 'avatarPreset', 'theme',
+          'soundEffects', 'bgmEnabled', 'catCompanionEnabled',
+          'coins', 'truckItems', 'banhTrangItems',
+          'bestScore', 'gamesPlayed', 'totalStars',
+          'unlockedGames', 'loginStreak', 'lastCheckInDay',
+          'claimedMissions', 'language', 'profileTheme',
+          'luckyFreeSpinDay', 'favoriteGames', 'playHistory',
+          'trialPlusExpiresAtMs', 'termsAcceptedVersion', 'termsAcceptedAtMs',
+          'wheelStats', 'nameChangedAt', 'onboarding', 'createdAt', 'updatedAt'
+        ])
+        && !('nameChangedAt' in incoming())
+        && (!('trialPlusExpiresAtMs' in incoming()) || incoming().trialPlusExpiresAtMs <= request.time.toMillis() + 2764800000)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidPlayerProfileState(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAllowedDisplayNameUpdate()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'fullName', 'nameChangedAt', 'avatarPreset', 'theme',
+          'soundEffects', 'bgmEnabled', 'onboarding',
+          'coins', 'truckItems', 'banhTrangItems',
+          'bestScore', 'gamesPlayed', 'totalStars',
+          'unlockedGames', 'loginStreak', 'lastCheckInDay',
+          'claimedMissions', 'language', 'profileTheme',
+          'luckyFreeSpinDay', 'favoriteGames', 'playHistory',
+          'termsAcceptedVersion', 'termsAcceptedAtMs', 'wheelStats',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // Isolated PII Collection
+      match /private/{privateId} {
+        allow get: if isValidId(userId) && isValidId(privateId) && isVerifiedOwner(userId);
+        allow list: if isValidId(userId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(privateId)
+          && isVerifiedOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(privateId)
+          && isVerifiedOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'googleLinked', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Immutable Minigame Score History
+      match /scores/{scoreId} {
+        allow get: if isValidId(userId) && isValidId(scoreId) && isVerifiedOwner(userId);
+        allow list: if isValidId(userId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(scoreId)
+          && isVerifiedOwner(userId)
+          && isValidGameScoreEntry(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(scoreId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+
+      // Per-user redeemed promo codes & gift inventory
+      match /redemptions/{codeId} {
+        allow get: if isValidId(userId) && isValidId(codeId) && (isVerifiedOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isVerifiedOwner(userId) || isAdmin()) && existing().ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(codeId)
+          && isVerifiedOwner(userId)
+          && isValidPromoRedemptionDoc(incoming())
+          && incoming().ownerId == userId
+          && incoming().code == codeId
+          && incoming().count == 1
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(codeId)
+          && isVerifiedOwner(userId)
+          && isValidPromoRedemptionDoc(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().code == existing().code
+          && incoming().type == existing().type
+          && incoming().count == existing().count + 1
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'lastRedeemedAtMs', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(codeId) && isAdmin();
+      }
+    }
+
+    // Shared Public Non-PII Leaderboard (User updates own record; Web Admin can edit/delete any entry)
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && (
+        isVerifiedOwner(userId) ||
+        isAdmin() ||
+        (resource != null && existing().bestScore is int && existing().bestScore >= 0)
+      );
+      allow list: if existing().bestScore >= 0;
+      allow create: if isValidId(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isVerifiedOwner(userId)
+            && incoming().ownerId == request.auth.uid
+            && !('role' in incoming())
+            && !('accountStatus' in incoming())
+          ) || (
+            isAdmin()
+            && incoming().ownerId == userId
+          )
+        );
+      allow update: if isValidId(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isVerifiedOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'avatarPreset',
+              'bestScore', 'maxCombo', 'gamesPlayed', 'totalStars', 'updatedAt'
+            ])
+          ) || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'avatarPreset',
+              'bestScore', 'maxCombo', 'gamesPlayed', 'totalStars',
+              'role', 'accountStatus', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Global Site Settings & Storefront CMS (Public Read, Admin Write)
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if existing().siteName >= '';
+      allow create: if isValidId(configId)
+        && isAdmin()
+        && isValidSitePortalConfig(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(configId)
+        && isAdmin()
+        && isValidSitePortalConfig(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'siteName', 'heroTitlePrefix',
+          'heroBannerUrl', 'heroBannerOverlayOpacity', 'heroBannerPosition',
+          'adBannerEnabled', 'adBannerTitle', 'adBannerSubtitle', 'adBannerImageUrl',
+          'adBannerCtaLabel', 'adBannerTargetGameId', 'adBannerTargetUrl',
+          'adBannerAccentColor', 'adBannerBadgeText',
+          'donateEnabled', 'donateAccountNumber', 'donateAccountName',
+          'donateBankBin', 'donateBankName', 'donateMessage',
+          'promoTitle', 'promoDesc', 'footerNote',
+          'defaultTheme', 'seasonTheme', 'logoUrl', 'featuredGameIds', 'hiddenGameIds',
+          'banhTrangName', 'banhTrangPrice', 'banhTrangDesc',
+          'truckName', 'truckPrice', 'truckDesc',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    // Global Game Catalog CMS (Public Read, Admin Write)
+    match /catalogGames/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if existing().title >= '';
+      allow create: if isValidId(gameId)
+        && isAdmin()
+        && isValidCatalogGameDoc(incoming())
+        && incoming().id == gameId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(gameId)
+        && isAdmin()
+        && isValidCatalogGameDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'playableId', 'title', 'shortDescription', 'fullDescription',
+          'genre', 'publisher', 'releaseDate', 'platforms',
+          'baseRating', 'baseReviewCount', 'popularity',
+          'coverSrc', 'iconSrc', 'trailerUrl',
+          'trailerPosterSrc', 'trailerAutoplayMuted', 'trailerLoop',
+          'bannerFit', 'bannerPosition', 'bannerOverlayOpacity', 'bannerBadgeText', 'bannerAccentColor',
+          'officialUrl', 'officialStoreLabel',
+          'reqOs', 'reqCpu', 'reqRam', 'reqGpu', 'reqStorage',
+          'gallerySrcs', 'hidden', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(gameId) && isAdmin();
+    }
+
+    // Global Game Reviews (Public Read, Verified User Create/Delete Own, Admin Full Moderation)
+    match /catalogReviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if existing().gameId >= '';
+      allow create: if isValidId(reviewId)
+        && isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidCatalogReviewDoc(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reviewId)
+        && isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidCatalogReviewDoc(incoming())
+        && (isAdmin() || existing().ownerId == request.auth.uid)
+        && incoming().ownerId == existing().ownerId
+        && incoming().gameId == existing().gameId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'author', 'rating', 'comment', 'updatedAt'
+        ]);
+      allow delete: if isValidId(reviewId)
+        && isSignedIn()
+        && request.auth.token.email_verified == true
+        && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // Admin Audit Trail (Strictly Admin Read/Create/Delete; Immutable)
+    match /adminLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin() && existing().createdAtMs >= 0;
+      allow create: if isValidId(logId)
+        && isAdmin()
+        && isValidAdminLogDoc(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // Real-time Per-Game Engagement Counters (Public Read, Strictly +/-1 Delta Updates or Admin)
+    match /gameStats/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if existing().views >= 0;
+      allow create: if isValidId(gameId)
+        && isValidGameStatsDoc(incoming())
+        && incoming().gameId == gameId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().views <= 1 &&
+            incoming().likes <= 1 &&
+            incoming().plays <= 1
+          )
+        );
+      allow update: if isValidId(gameId)
+        && isValidGameStatsDoc(incoming())
+        && incoming().gameId == existing().gameId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['views', 'likes', 'plays', 'updatedAt'])
+            && incoming().views >= existing().views
+            && incoming().views <= existing().views + 1
+            && incoming().plays >= existing().plays
+            && incoming().plays <= existing().plays + 1
+            && incoming().likes >= existing().likes - 1
+            && incoming().likes <= existing().likes + 1
+            && incoming().likes >= 0
+          )
+        );
+      allow delete: if isValidId(gameId) && isAdmin();
+    }
+
+    // Admin Uploaded Media Library (Public Read, Admin Create/Delete, Immutable Image Data URI)
+    match /mediaLibrary/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if existing().createdAtMs >= 0;
+      allow create: if isValidId(mediaId)
+        && isAdmin()
+        && isValidMediaAssetDoc(incoming())
+        && incoming().id == mediaId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(mediaId) && isAdmin();
+    }
+
+    // --- OBSIDIAN Portfolio Validators ---
+    function isValidPortfolioConfigDoc(data) {
+      return data.keys().hasAll(['configType', 'payload', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['configType', 'payload', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.configType in ['identity', 'youtube', 'games', 'encyclopedia']
+        && data.payload is map
+        && data.payload.size() <= 40
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortfolioProjectDoc(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'year', 'role', 'summary', 'description',
+          'imageUrl', 'galleryUrls', 'tags', 'liveUrl', 'portalGameId',
+          'aspectStyle', 'orderIndex', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'category', 'year', 'role', 'summary', 'description',
+          'imageUrl', 'galleryUrls', 'tags', 'liveUrl', 'portalGameId',
+          'aspectStyle', 'orderIndex', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category in ['web-design', 'digital-art', 'game-projects', 'experimental']
+        && data.year is string && data.year.size() >= 4 && data.year.size() <= 16
+        && data.role is string && data.role.size() >= 1 && data.role.size() <= 120
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2400
+        && isSafeMediaUrl(data.imageUrl)
+        && data.galleryUrls is list && data.galleryUrls.size() <= 10
+        && (data.galleryUrls.size() == 0 || data.galleryUrls[0] is string)
+        && data.tags is list && data.tags.size() <= 10
+        && (data.tags.size() == 0 || data.tags[0] is string)
+        && isOptionalSafeUrl(data.liveUrl)
+        && data.portalGameId in ['', 'starcatcher', 'boat', 'shipper', 'portal']
+        && data.aspectStyle in ['wide', 'tall', 'square']
+        && data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 9999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortfolioStatsDoc(data) {
+      return data.keys().hasAll(['statId', 'totalPageViews', 'totalUniqueVisitors', 'updatedAt'])
+        && data.keys().hasOnly(['statId', 'totalPageViews', 'totalUniqueVisitors', 'updatedAt'])
+        && isValidId(data.statId)
+        && data.totalPageViews is int && data.totalPageViews >= 0 && data.totalPageViews <= 100000000
+        && data.totalUniqueVisitors is int && data.totalUniqueVisitors >= 0 && data.totalUniqueVisitors <= 100000000
+        && data.totalUniqueVisitors <= data.totalPageViews
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortfolioDailyStatsDoc(data) {
+      return data.keys().hasAll(['periodId', 'kind', 'pageViews', 'uniqueVisitors', 'updatedAt'])
+        && data.keys().hasOnly(['periodId', 'kind', 'pageViews', 'uniqueVisitors', 'updatedAt'])
+        && data.periodId is string && data.periodId.size() >= 7 && data.periodId.size() <= 16
+        && data.periodId.matches('^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$')
+        && data.kind in ['day', 'month']
+        && data.pageViews is int && data.pageViews >= 0 && data.pageViews <= 100000000
+        && data.uniqueVisitors is int && data.uniqueVisitors >= 0 && data.uniqueVisitors <= 100000000
+        && data.uniqueVisitors <= data.pageViews
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortfolioPresenceDoc(data) {
+      return data.keys().hasAll(['sessionId', 'path', 'lastSeenMs', 'lastSeen'])
+        && data.keys().hasOnly(['sessionId', 'path', 'lastSeenMs', 'lastSeen'])
+        && data.sessionId is string && data.sessionId.size() >= 8 && data.sessionId.size() <= 80
+        && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.path is string && data.path.size() <= 120
+        && data.lastSeenMs is int && data.lastSeenMs >= 0
+        && data.lastSeen is timestamp;
+    }
+
+    function isValidPortfolioMessageDoc(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'email', 'link', 'reason', 'message',
+          'privacyAccepted', 'status', 'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'email', 'link', 'reason', 'message',
+          'privacyAccepted', 'status', 'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() <= 200
+        && isOptionalSafeUrl(data.link)
+        && data.reason in ['explore', 'collaboration', 'games', 'business', 'visiting']
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 1500
+        && data.privacyAccepted is bool && data.privacyAccepted == true
+        && data.status in ['new', 'read', 'archived']
+        && data.createdAtMs is int && data.createdAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // OBSIDIAN Portfolio Config (Public Read, Strictly Verified Admin Write)
+    match /portfolioConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if existing().configType in ['identity', 'youtube', 'games', 'encyclopedia'];
+      allow create: if isValidId(configId)
+        && isAdmin()
+        && isValidPortfolioConfigDoc(incoming())
+        && incoming().configType == configId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(configId)
+        && isAdmin()
+        && isValidPortfolioConfigDoc(incoming())
+        && incoming().configType == existing().configType
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    // OBSIDIAN Selected Works Projects (Public Read, Strictly Verified Admin Write)
+    match /portfolioProjects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if existing().orderIndex >= 0;
+      allow create: if isValidId(projectId)
+        && isAdmin()
+        && isValidPortfolioProjectDoc(incoming())
+        && incoming().id == projectId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isAdmin()
+        && isValidPortfolioProjectDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'year', 'role', 'summary', 'description',
+          'imageUrl', 'galleryUrls', 'tags', 'liveUrl', 'portalGameId',
+          'aspectStyle', 'orderIndex', 'updatedAt'
+        ]);
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    // OBSIDIAN Aggregate Visitor Counter (Public Read, Strict +1 Atomic Updates or Admin)
+    match /portfolioStats/{statId} {
+      allow get: if isValidId(statId);
+      allow list: if existing().totalPageViews >= 0;
+      allow create: if isValidId(statId)
+        && isValidPortfolioStatsDoc(incoming())
+        && incoming().statId == statId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().totalPageViews <= 1 &&
+            incoming().totalUniqueVisitors <= 1
+          )
+        );
+      allow update: if isValidId(statId)
+        && isValidPortfolioStatsDoc(incoming())
+        && incoming().statId == existing().statId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalPageViews', 'totalUniqueVisitors', 'updatedAt'
+            ])
+            && incoming().totalPageViews >= existing().totalPageViews
+            && incoming().totalPageViews <= existing().totalPageViews + 1
+            && incoming().totalUniqueVisitors >= existing().totalUniqueVisitors
+            && incoming().totalUniqueVisitors <= existing().totalUniqueVisitors + 1
+          )
+        );
+      allow delete: if isValidId(statId) && isAdmin();
+    }
+
+    // OBSIDIAN Daily/Monthly Visitor Counters (Public Read, Strict +1 Delta Updates or Admin)
+    match /portfolioDailyStats/{periodId} {
+      allow get: if isValidId(periodId);
+      allow list: if existing().pageViews >= 0;
+      allow create: if isValidId(periodId)
+        && isValidPortfolioDailyStatsDoc(incoming())
+        && incoming().periodId == periodId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().pageViews <= 1 &&
+            incoming().uniqueVisitors <= 1
+          )
+        );
+      allow update: if isValidId(periodId)
+        && isValidPortfolioDailyStatsDoc(incoming())
+        && incoming().periodId == existing().periodId
+        && incoming().kind == existing().kind
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'pageViews', 'uniqueVisitors', 'updatedAt'
+            ])
+            && incoming().pageViews >= existing().pageViews
+            && incoming().pageViews <= existing().pageViews + 1
+            && incoming().uniqueVisitors >= existing().uniqueVisitors
+            && incoming().uniqueVisitors <= existing().uniqueVisitors + 1
+          )
+        );
+      allow delete: if isValidId(periodId) && isAdmin();
+    }
+
+    // OBSIDIAN Anonymous Ephemeral Presence Heartbeat (No PII; used for real online visitor count)
+    match /portfolioPresence/{sessionId} {
+      allow get: if isValidId(sessionId);
+      allow list: if existing().lastSeenMs >= 0;
+      allow create: if isValidId(sessionId)
+        && isValidPortfolioPresenceDoc(incoming())
+        && incoming().sessionId == sessionId
+        && incoming().lastSeen == request.time;
+      allow update: if isValidId(sessionId)
+        && isValidPortfolioPresenceDoc(incoming())
+        && incoming().sessionId == existing().sessionId
+        && incoming().lastSeen == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['path', 'lastSeenMs', 'lastSeen']);
+      allow delete: if isValidId(sessionId) && isAdmin();
+    }
+
+    // OBSIDIAN Visitor Footprint Messages (STRICT PII ISOLATION: Public Create Only; Admin Read/Manage)
+    match /portfolioMessages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin() && existing().createdAtMs >= 0;
+      allow create: if isValidId(messageId)
+        && isValidPortfolioMessageDoc(incoming())
+        && incoming().id == messageId
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(messageId)
+        && isAdmin()
+        && isValidPortfolioMessageDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().name == existing().name
+        && incoming().email == existing().email
+        && incoming().link == existing().link
+        && incoming().reason == existing().reason
+        && incoming().message == existing().message
+        && incoming().privacyAccepted == existing().privacyAccepted
+        && incoming().createdAtMs == existing().createdAtMs
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    function isValidPromoCodeDoc(data) {
+      return data.keys().hasAll([
+          'code', 'type', 'title', 'description', 'active', 'showOnHome',
+          'expiresAtMs', 'maxUsesTotal', 'maxUsesPerUser', 'usedCount',
+          'rewardCoins', 'rewardTruck', 'rewardBanhTrang',
+          'giftName', 'giftImage', 'giftIcon', 'giftStyle',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'type', 'title', 'description', 'active', 'showOnHome',
+          'expiresAtMs', 'maxUsesTotal', 'maxUsesPerUser', 'usedCount',
+          'rewardCoins', 'rewardTruck', 'rewardBanhTrang',
+          'giftName', 'giftImage', 'giftIcon', 'giftStyle',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 3 && data.code.size() <= 32
+        && data.code.matches('^[A-Z0-9_\\-]+$')
+        && data.type in ['gift', 'reward']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.description is string && data.description.size() <= 240
+        && data.active is bool
+        && data.showOnHome is bool
+        && data.expiresAtMs is int && data.expiresAtMs >= 0
+        && data.maxUsesTotal is int && data.maxUsesTotal >= 0 && data.maxUsesTotal <= 1000000
+        && data.maxUsesPerUser is int && data.maxUsesPerUser >= 1 && data.maxUsesPerUser <= 100
+        && data.usedCount is int && data.usedCount >= 0 && (data.maxUsesTotal == 0 || data.usedCount <= data.maxUsesTotal)
+        && data.rewardCoins is int && data.rewardCoins >= 0 && data.rewardCoins <= 100000
+        && data.rewardTruck is int && data.rewardTruck >= 0 && data.rewardTruck <= 500
+        && data.rewardBanhTrang is int && data.rewardBanhTrang >= 0 && data.rewardBanhTrang <= 500
+        && data.giftName is string && data.giftName.size() <= 80
+        && data.giftImage is string && data.giftImage.size() <= 65000
+        && (
+          data.giftImage == '' ||
+          isSafeMediaUrl(data.giftImage) ||
+          data.giftImage.matches('^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$')
+        )
+        && data.giftIcon is string && data.giftIcon.size() <= 65000
+        && (
+          data.giftIcon == '' ||
+          data.giftIcon.size() <= 16 ||
+          isSafeMediaUrl(data.giftIcon) ||
+          data.giftIcon.matches('^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$')
+        )
+        && data.giftStyle in ['badge', 'frame', 'ribbon']
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPromoRedemptionDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'code', 'type', 'title', 'count',
+          'rewardCoins', 'rewardTruck', 'rewardBanhTrang',
+          'giftName', 'giftImage', 'giftIcon', 'giftStyle',
+          'lastRedeemedAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'code', 'type', 'title', 'count',
+          'rewardCoins', 'rewardTruck', 'rewardBanhTrang',
+          'giftName', 'giftImage', 'giftIcon', 'giftStyle',
+          'lastRedeemedAtMs', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.code is string && data.code.size() >= 3 && data.code.size() <= 32
+        && data.code.matches('^[A-Z0-9_\\-]+$')
+        && data.type in ['gift', 'reward']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.count is int && data.count >= 1 && data.count <= 100
+        && data.rewardCoins is int && data.rewardCoins >= 0 && data.rewardCoins <= 100000
+        && data.rewardTruck is int && data.rewardTruck >= 0 && data.rewardTruck <= 500
+        && data.rewardBanhTrang is int && data.rewardBanhTrang >= 0 && data.rewardBanhTrang <= 500
+        && data.giftName is string && data.giftName.size() <= 80
+        && data.giftImage is string && data.giftImage.size() <= 65000
+        && (
+          data.giftImage == '' ||
+          isSafeMediaUrl(data.giftImage) ||
+          data.giftImage.matches('^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$')
+        )
+        && data.giftIcon is string && data.giftIcon.size() <= 65000
+        && (
+          data.giftIcon == '' ||
+          data.giftIcon.size() <= 16 ||
+          isSafeMediaUrl(data.giftIcon) ||
+          data.giftIcon.matches('^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$')
+        )
+        && data.giftStyle in ['badge', 'frame', 'ribbon']
+        && data.lastRedeemedAtMs is int && data.lastRedeemedAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Promo & Gift Codes (Admin manages; signed-in users may fetch exact code and atomically increment usedCount by +1; public may list showOnHome vouchers)
+    match /promoCodes/{codeId} {
+      allow get: if isValidId(codeId) && (isSignedIn() || isAdmin());
+      allow list: if isAdmin() || existing().showOnHome == true;
+      allow create: if isValidId(codeId)
+        && isAdmin()
+        && isValidPromoCodeDoc(incoming())
+        && incoming().code == codeId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(codeId)
+        && isValidPromoCodeDoc(incoming())
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isSignedIn()
+            && existing().active == true
+            && (existing().expiresAtMs == 0 || existing().expiresAtMs > request.time.toMillis())
+            && incoming().usedCount == existing().usedCount + 1
+            && (existing().maxUsesTotal == 0 || incoming().usedCount <= existing().maxUsesTotal)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(codeId) && isAdmin();
+    }
+
+    // Helper: Active ZÌ NÈ GAMES PLUS membership check (admin-controlled memberBadges OR active 30-day new-account trial)
+    function isActivePlusMember() {
+      return isSignedIn() && (
+        (
+          exists(/databases/$(database)/documents/memberBadges/$(request.auth.uid))
+          && get(/databases/$(database)/documents/memberBadges/$(request.auth.uid)).data.plusActive == true
+          && (
+            get(/databases/$(database)/documents/memberBadges/$(request.auth.uid)).data.plusExpiresAtMs == 0
+            || get(/databases/$(database)/documents/memberBadges/$(request.auth.uid)).data.plusExpiresAtMs > request.time.toMillis()
+          )
+        ) || (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && 'trialPlusExpiresAtMs' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.trialPlusExpiresAtMs > request.time.toMillis()
+        )
+      );
+    }
+
+    function isValidBulletinDoc(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'body', 'category', 'pinned',
+          'mediaUrl', 'createdBy', 'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'body', 'category', 'pinned',
+          'mediaUrl', 'linkUrl', 'linkLabel', 'createdBy',
+          'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
+        && data.category in ['news', 'event', 'update', 'plus_preview']
+        && data.pinned is bool
+        && isOptionalSafeMediaUrl(data.mediaUrl)
+        && (!('linkUrl' in data) || isOptionalSafeUrl(data.linkUrl))
+        && (!('linkLabel' in data) || (data.linkLabel is string && data.linkLabel.size() <= 60))
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 80
+        && data.createdAtMs is int && data.createdAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Public admin bulletins / announcements displayed on Home Page (Admin writes only)
+    match /bulletins/{bulletinId} {
+      allow get: if isValidId(bulletinId);
+      allow list: if true;
+      allow create: if isValidId(bulletinId)
+        && isAdmin()
+        && isValidBulletinDoc(incoming())
+        && incoming().id == bulletinId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(bulletinId)
+        && isAdmin()
+        && isValidBulletinDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(bulletinId) && isAdmin();
+    }
+
+    function isValidPlusPreviewDoc(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'summary', 'kind', 'mediaUrl',
+          'createdBy', 'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'summary', 'kind', 'mediaUrl',
+          'createdBy', 'createdAtMs', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1200
+        && data.kind in ['feature', 'video', 'live']
+        && isOptionalSafeMediaUrl(data.mediaUrl)
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 80
+        && data.createdAtMs is int && data.createdAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Exclusive previews for verified PLUS members and Admin
+    match /plusPreviews/{previewId} {
+      allow get: if isValidId(previewId) && (isAdmin() || isActivePlusMember());
+      allow list: if isAdmin() || isActivePlusMember();
+      allow create: if isValidId(previewId)
+        && isAdmin()
+        && isValidPlusPreviewDoc(incoming())
+        && incoming().id == previewId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(previewId)
+        && isAdmin()
+        && isValidPlusPreviewDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(previewId) && isAdmin();
+    }
+
+    function isValidMemberBadgeDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'blackTick', 'plusActive',
+          'plusExpiresAtMs', 'featuredOnHome', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'blackTick', 'plusActive',
+          'plusExpiresAtMs', 'featuredOnHome', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.blackTick is bool
+        && data.plusActive is bool
+        && data.plusExpiresAtMs is int && data.plusExpiresAtMs >= 0
+        && data.featuredOnHome is bool
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Strictly Admin-managed badges (Black Tick & ZÌ NÈ GAMES PLUS). Users can NEVER self-grant.
+    match /memberBadges/{userId} {
+      allow get: if isValidId(userId) && (
+        isAdmin()
+        || (isSignedIn() && request.auth.uid == userId)
+        || existing().blackTick == true
+        || existing().plusActive == true
+        || existing().featuredOnHome == true
+      );
+      allow list: if isAdmin()
+        || existing().blackTick == true
+        || existing().plusActive == true
+        || existing().featuredOnHome == true;
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidMemberBadgeDoc(incoming())
+        && incoming().ownerId == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isAdmin()
+        && isValidMemberBadgeDoc(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    function isValidPlusRequestDoc(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'displayName', 'plan', 'amountVnd',
+          'contactNote', 'status', 'adminNote', 'createdAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'displayName', 'plan', 'amountVnd',
+          'contactNote', 'status', 'adminNote', 'createdAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.plan == 'plus_3m'
+        && data.amountVnd == 5000
+        && data.contactNote is string && data.contactNote.size() <= 240
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.adminNote is string && data.adminNote.size() <= 240
+        && data.createdAtMs is int && data.createdAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Real PLUS membership activation requests verified manually by @dsphu (5.000đ / 3 tháng). Zero fake auto-activation.
+    match /plusRequests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || isVerifiedOwner(existing().ownerId));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(requestId)
+        && isSignedIn()
+        && isValidPlusRequestDoc(incoming())
+        && incoming().id == requestId
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && isValidPlusRequestDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    function isValidWheelLeaderboardDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'avatarPreset', 'weekKey',
+          'weeklyCoins', 'questsCompleted', 'totalSpins',
+          'equippedTitle', 'isPlus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'avatarPreset', 'weekKey',
+          'weeklyCoins', 'questsCompleted', 'totalSpins',
+          'equippedTitle', 'isPlus', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && (data.ownerId == request.auth.uid || isAdmin())
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (data.displayName.lower() != '@dsphu' || isDsphuOwner())
+        && data.avatarPreset in ['indigo', 'crimson', 'emerald', 'amber', 'slate']
+        && data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16
+        && data.weeklyCoins is int && data.weeklyCoins >= 0 && data.weeklyCoins <= 100000000
+        && data.questsCompleted is int && data.questsCompleted >= 0 && data.questsCompleted <= 10000
+        && data.totalSpins is int && data.totalSpins >= 0 && data.totalSpins <= 1000000
+        && data.equippedTitle is string && data.equippedTitle.size() <= 60
+        && data.isPlus is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Weekly Lucky Wheel Leaderboard (Public read, verified owner writes own doc)
+    match /wheelLeaderboard/{userId} {
+      allow get: if isValidId(userId) && (
+        isVerifiedOwner(userId) ||
+        isAdmin() ||
+        (resource != null && existing().weeklyCoins is int && existing().weeklyCoins >= 0)
+      );
+      allow list: if existing().weeklyCoins >= 0;
+      allow create: if isValidId(userId)
+        && isValidWheelLeaderboardDoc(incoming())
+        && incoming().ownerId == userId
+        && (isVerifiedOwner(userId) || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidWheelLeaderboardDoc(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (isVerifiedOwner(userId) || isAdmin())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    function isValidSecurityEventDoc(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'displayName', 'eventType',
+          'severity', 'detail', 'status', 'createdAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'displayName', 'eventType',
+          'severity', 'detail', 'status', 'createdAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.eventType in ['spam_code', 'spam_account', 'spam_spin']
+        && data.severity in ['low', 'medium', 'high']
+        && data.detail is string && data.detail.size() <= 400
+        && data.status in ['open', 'resolved']
+        && data.createdAtMs is int && data.createdAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Anti-spam & security alerts (Authenticated create only for own alerts; Admin inspects & resolves)
+    match /securityEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin() && existing().createdAtMs >= 0;
+      allow create: if isValidId(eventId)
+        && isSignedIn()
+        && isValidSecurityEventDoc(incoming())
+        && incoming().id == eventId
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId)
+        && isAdmin()
+        && isValidSecurityEventDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    function isValidCommunityPostDoc(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'authorName', 'authorHandle', 'authorPhotoUrl',
+          'content', 'imageDataUrl', 'likesCount', 'createdAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'authorName', 'authorHandle', 'authorPhotoUrl',
+          'content', 'imageDataUrl', 'likesCount', 'createdAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.authorHandle is string && data.authorHandle.size() >= 1 && data.authorHandle.size() <= 80
+        && (data.authorHandle.lower() != '@dsphu' || isDsphuOwner())
+        && isOptionalSafeUrl(data.authorPhotoUrl)
+        && data.content is string && data.content.size() <= 2000
+        && data.imageDataUrl is string && (
+          data.imageDataUrl == '' || (
+            data.imageDataUrl.size() >= 20 && data.imageDataUrl.size() <= 280000
+            && data.imageDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+          )
+        )
+        && (data.content.size() >= 1 || data.imageDataUrl.size() >= 20)
+        && data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 10000000
+        && data.createdAtMs is int && data.createdAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityPostLikeDoc(data) {
+      return data.keys().hasAll(['ownerId', 'postId', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'postId', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.postId)
+        && data.createdAt is timestamp;
+    }
+
+    // Facebook-style Community Feed (Public read, verified users create/delete own posts, atomic likes)
+    match /communityPosts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if existing().createdAtMs >= 0;
+      allow create: if isValidId(postId)
+        && isValidCommunityPostDoc(incoming())
+        && isVerifiedOwner(incoming().ownerId)
+        && incoming().id == postId
+        && incoming().likesCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(postId)
+        && isValidCommunityPostDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdAtMs == existing().createdAtMs
+        && incoming().updatedAt == request.time
+        && (
+          (
+            (isVerifiedOwner(existing().ownerId) || isAdmin())
+            && incoming().likesCount == existing().likesCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'content', 'imageDataUrl', 'authorName', 'authorHandle', 'authorPhotoUrl', 'updatedAt'
+            ])
+          ) || (
+            isSignedIn()
+            && request.auth.token.email_verified == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+            && (
+              (
+                incoming().likesCount == existing().likesCount + 1
+                && !exists(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid))
+              ) || (
+                incoming().likesCount == existing().likesCount - 1
+                && exists(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid))
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(postId) && (isVerifiedOwner(existing().ownerId) || isAdmin());
+
+      match /likes/{likeUserId} {
+        allow get: if isValidId(postId) && isValidId(likeUserId);
+        allow list: if isValidId(postId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(postId)
+          && isValidId(likeUserId)
+          && isVerifiedOwner(likeUserId)
+          && isValidCommunityPostLikeDoc(incoming())
+          && incoming().ownerId == likeUserId
+          && incoming().postId == postId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/communityPosts/$(postId))
+          && getAfter(/databases/$(database)/documents/communityPosts/$(postId)).data.likesCount == get(/databases/$(database)/documents/communityPosts/$(postId)).data.likesCount + 1;
+        allow update: if false;
+        allow delete: if isValidId(postId)
+          && isValidId(likeUserId)
+          && isVerifiedOwner(likeUserId)
+          && exists(/databases/$(database)/documents/communityPosts/$(postId))
+          && getAfter(/databases/$(database)/documents/communityPosts/$(postId)).data.likesCount == get(/databases/$(database)/documents/communityPosts/$(postId)).data.likesCount - 1;
+      }
+    }
+  }
+}

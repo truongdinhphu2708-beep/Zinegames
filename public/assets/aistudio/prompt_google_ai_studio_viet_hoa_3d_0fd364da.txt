@@ -1,0 +1,25 @@
+HƯỚNG DẪN CHUNG CHO GOOGLE AI STUDIO / 3D MODEL EDITOR
+
+Mục tiêu: chỉnh sửa trực tiếp các model GLB đính kèm để có nhận diện Việt Nam rõ ràng, hình khối 3D chân thực và sạch lỗi.
+
+YÊU CẦU KỸ THUẬT:
+- Giữ đúng cấu trúc GLB, scene graph, tỷ lệ tổng thể, vị trí các bộ phận và UV/material hiện có trừ khi cần sửa lỗi.
+- Không làm phẳng model, không biến thành ảnh 2D, không tự ý đổi góc nhìn hoặc cắt mất bộ phận.
+- Kiểm tra và sửa normal bị đảo, mặt mesh bị lỗi, shading gãy, vật liệu thiếu hoặc sai liên kết texture.
+- Làm rõ độ dày, cạnh, bo góc, khe nối và chiều sâu của các chi tiết; tránh bề mặt mỏng như giấy.
+- Dùng PBR vật liệu chân thực: roughness/metallic hợp lý, màu sắc tự nhiên, ánh sáng và phản xạ vừa phải.
+- Không thêm chữ giả, ký tự rác, logo tự chế hoặc chi tiết phi thực tế. Chữ tiếng Việt phải đúng dấu.
+- Xuất lại thành GLB có thể mở trong Blender, Three.js và Google AI Studio; giữ texture nhúng trong file.
+- Nếu một chi tiết không thể xác định từ model gốc, không tự bịa cấu trúc quan trọng.
+
+MODEL 1 — NHÀ GIA ĐÌNH TRƯỚC VÀ SAU:
+Giữ nguyên bố cục hai trạng thái trước/sau. Việt hóa thành nhà gia đình Việt Nam bình dị: mái ngói đỏ hoặc mái tôn phù hợp, hiên nhà, cửa gỗ/nhôm kính, nền gạch đỏ hoặc gạch bông, tường sơn vôi, sân xi măng, hàng rào thấp và cây nhiệt đới. Phần trước cải tạo cũ, bạc màu, có dấu thời gian; phần sau sạch, mới, hoàn thiện nhưng vẫn đúng chất nhà Việt. Tránh kiến trúc Nhật, Trung Quốc và châu Âu.
+
+MODEL 2 — THÀNH PHỐ VIỆT NAM:
+Giữ quy mô và bố cục đường phố. Tạo đặc trưng đô thị Việt Nam: nhà ống mặt tiền hẹp 3–5 tầng, ban công nhỏ, mái bằng xen mái tôn/mái ngói, cửa cuốn tầng trệt, vỉa hè lát gạch, biển hiệu tiếng Việt chính xác, dây điện/cáp hợp lý, cây me/bàng/dừa và xe máy phổ biến. Tránh skyline kiểu Mỹ, phố Nhật hoặc kiến trúc Trung Hoa.
+
+MODEL 3 — NHÀ XE PHƯƠNG NAM VIP LIMOUSINE:
+Giữ nguyên dáng xe, tỷ lệ, vị trí bánh và chi tiết cơ khí. Làm thân xe có sơn bóng và phản xạ tự nhiên; kính tối màu; lốp cao su có rãnh; mâm bánh rõ khối; đèn pha/đèn hậu, gương, tay nắm và khoang hành khách rõ ràng. Giữ chữ/nhận diện Phương Nam VIP nếu có; không tự sinh logo hoặc chữ rác.
+
+KẾT QUẢ:
+Xuất 3 file GLB riêng, texture nhúng, mesh không lỗi, bề mặt có chiều sâu 3D, phong cách Việt Nam chân thực. Báo rõ phần nào đã sửa và phần nào không thể sửa mà không thay đổi thiết kế gốc.
